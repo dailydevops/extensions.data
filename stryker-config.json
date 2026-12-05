@@ -3,7 +3,6 @@
     "solution": "Extensions.Data.slnx",
     "mutation-level": "Advanced",
     "reporters": ["html", "json", "dashboard", "progress"],
-    "project-info": { "name": "github.com/dailydevops/extensions.data" },
     "thresholds": { "high": 80, "low": 60, "break": 0 },
     "coverage-analysis": "perTest",
     "mutate": ["**/*.cs", "!**/*.Designer.cs", "!**/*.g.cs", "!**/*.g.i.cs"],
