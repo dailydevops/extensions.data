@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>$(NetEvolve_TestTargetFrameworks)</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
-    <NoWarn>$(NoWarn);MA0003;MA0042;RCS1261</NoWarn>
+    <NoWarn>$(NoWarn);RCS1261</NoWarn>
 
     <!-- Verify v33+ build-time license gate (SC021). Extensions.Data is a non-revenue open source project, so the OpenSource exemption applies.
          See https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md
