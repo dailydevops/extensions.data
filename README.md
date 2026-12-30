@@ -58,10 +58,18 @@ All extension methods are available in the `NetEvolve.Extensions.Data` namespace
 using NetEvolve.Extensions.Data;
 ```
 
+The examples assume that `connection` is a `DbConnection`. Name-based non-nullable accessors such as `GetInt32("Id")` and `GetString("Name")` are not part of this package. They come from `System.Data.DataReaderExtensions` (add `using System.Data;`), which:
+
+* extends `DbDataReader` only, not `IDataReader` or `IDataRecord`.
+* is not available on .NET Standard 2.0 or .NET Framework. Use `reader.GetInt32(reader.GetOrdinal("Id"))` there.
+* also declares `GetFieldValue<T>(string)` and `GetFieldValueAsync<T>(string)`. Do not add `using System.Data;` to files that call these methods of this package by column name, because the compiler reports an ambiguous call (CS0121).
+
 ### IDataReader Extensions
 
 #### Check if Column Exists
 ```csharp
+using System.Data;
+
 using var command = connection.CreateCommand();
 command.CommandText = "SELECT Id, Name, Email FROM Users";
 using var reader = command.ExecuteReader();
@@ -83,6 +91,8 @@ while (reader.Read())
 
 #### Null-Safe Value Retrieval
 ```csharp
+using System.Data;
+
 using var command = connection.CreateCommand();
 command.CommandText = "SELECT Id, Name, Age, IsActive, Salary, CreatedDate FROM Users";
 using var reader = command.ExecuteReader();
@@ -167,11 +177,13 @@ while (await reader.ReadAsync())
 ```
 ## 🏗️ Real-World Example
 ```csharp
+using System.Data.Common;
+
 public class UserService
 {
-    private readonly IDbConnection _connection;
+    private readonly DbConnection _connection;
     
-    public UserService(IDbConnection connection)
+    public UserService(DbConnection connection)
     {
         _connection = connection;
     }
@@ -207,7 +219,7 @@ public class UserService
                 LastName = reader.GetFieldValueOrDefault<string>("LastName", ""),
                 Email = reader.GetNullableString("Email"),
                 Phone = reader.GetNullableString("Phone", "N/A"),
-                IsActive = reader.GetNullableBoolean("IsActive", true),
+                IsActive = reader.GetNullableBoolean("IsActive") ?? true,
                 CreatedDate = reader.GetFieldValue<DateTime>("CreatedDate"),
                 LastLoginDate = reader.GetNullableDateTime("LastLoginDate"),
                 ProfileImage = await reader.GetFieldValueOrDefaultAsync<byte[]>("ProfileImageData", 
