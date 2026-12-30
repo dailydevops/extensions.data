@@ -37,6 +37,7 @@ public static class DbDataReaderExtensions
     /// <param name="name">The name of the column.</param>
     /// <param name="cancellationToken">A token to observe while waiting for the task to complete. The default value is <see cref="CancellationToken.None"/>.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains the value of the column as the specified type.</returns>
+    /// <remarks>Exceptions are never thrown synchronously: they are reported through the returned task, which is faulted, or canceled if <paramref name="cancellationToken"/> is canceled.</remarks>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="reader"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="name"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown if <paramref name="name"/> is empty or whitespace.</exception>
@@ -44,19 +45,36 @@ public static class DbDataReaderExtensions
     /// <exception cref="InvalidCastException">Thrown if the column value cannot be cast to the specified type <typeparamref name="T"/>.</exception>
     /// <exception cref="InvalidOperationException">Thrown if the column contains a <see langword="null"/> value and the specified type <typeparamref name="T"/> is not nullable.</exception>
     /// <exception cref="OperationCanceledException">Thrown if the <paramref name="cancellationToken"/> is canceled.</exception>
-    public static async Task<T> GetFieldValueAsync<T>(
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Usage",
+        "NE0009:Check for cancellation at the start of the method",
+        Justification = "Checked inside try, so it surfaces through the returned task."
+    )]
+    public static Task<T> GetFieldValueAsync<T>(
         this DbDataReader reader,
         string name,
         CancellationToken cancellationToken = default
     )
     {
-        ArgumentNullException.ThrowIfNull(reader);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        // Not async to avoid the state machine; errors must still surface through the returned task.
+        try
+        {
+            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        cancellationToken.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
-        var ordinal = reader.GetOrdinal(name);
-        return await reader.GetFieldValueAsync<T>(ordinal, cancellationToken).ConfigureAwait(false);
+            var ordinal = reader.GetOrdinal(name);
+            return reader.GetFieldValueAsync<T>(ordinal, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            return RethrowAsync(ex);
+        }
+
+        // An async method, unlike Task.FromException, turns an OperationCanceledException into a canceled task.
+        static async Task<T> RethrowAsync(Exception exception) =>
+            await Task.FromException<T>(exception).ConfigureAwait(false);
     }
 
     /// <summary>

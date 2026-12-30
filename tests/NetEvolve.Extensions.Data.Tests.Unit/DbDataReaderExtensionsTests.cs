@@ -9,8 +9,11 @@ using global::TUnit.Mocks.Arguments;
 [SuppressMessage("Performance", "CA1849:Call async methods when in an async method", Justification = "As designed.")]
 [SuppressMessage("Major Code Smell", "S6966:Awaitable method should be used", Justification = "As designed.")]
 [SuppressMessage("Usage", "VSTHRD103:Call async methods when in an async method", Justification = "As designed.")]
+[SuppressMessage("Usage", "VSTHRD003:Avoid awaiting foreign Tasks", Justification = "As designed.")]
 public class DbDataReaderExtensionsTests
 {
+    private static readonly FakeReader _fakeReader = new();
+
     [Test]
     public void GetFieldValue_String_WhenReaderIsNull_ThrowsArgumentNullException()
     {
@@ -663,4 +666,169 @@ public class DbDataReaderExtensionsTests
             (null, "boolColumn", true, true),
             (true, "boolColumn", false, true),
         ];
+
+    [Test]
+    public async Task GetFieldValueAsync_ByName_WhenReaderIsNull_ReturnsFaultedTask(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var task = global::NetEvolve.Extensions.Data.DbDataReaderExtensions.GetFieldValueAsync<int>(
+            null!,
+            "Col1",
+            cancellationToken
+        );
+
+        _ = await Assert.That(task.IsFaulted).IsTrue();
+        _ = await Assert.ThrowsAsync<ArgumentNullException>("reader", () => task);
+    }
+
+    [Test]
+    public async Task GetFieldValueAsync_ByName_WhenNameIsEmpty_ReturnsFaultedTask(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var task = global::NetEvolve.Extensions.Data.DbDataReaderExtensions.GetFieldValueAsync<int>(
+            _fakeReader,
+            string.Empty,
+            cancellationToken
+        );
+
+        _ = await Assert.That(task.IsFaulted).IsTrue();
+        _ = await Assert.ThrowsAsync<ArgumentException>("name", () => task);
+    }
+
+    [Test]
+    public async Task GetFieldValueAsync_ByName_WhenColumnIsUnknown_ReturnsFaultedTask(
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var task = global::NetEvolve.Extensions.Data.DbDataReaderExtensions.GetFieldValueAsync<int>(
+            _fakeReader,
+            "Unknown",
+            cancellationToken
+        );
+
+        _ = await Assert.That(task.IsFaulted).IsTrue();
+        _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => task);
+    }
+
+    [Test]
+    public async Task GetFieldValueAsync_ByName_WhenCancelled_ReturnsCanceledTask(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var token = new CancellationToken(canceled: true);
+
+        var task = global::NetEvolve.Extensions.Data.DbDataReaderExtensions.GetFieldValueAsync<int>(
+            _fakeReader,
+            "Col1",
+            token
+        );
+
+        _ = await Assert.That(task.IsCanceled).IsTrue();
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => task);
+    }
+
+    [Test]
+    public async Task GetFieldValueAsync_ByName_Allocates_Nothing_On_SyncCompletion(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Task<int>? sink = null;
+
+        for (var i = 0; i < 100; i++)
+        {
+            sink = global::NetEvolve.Extensions.Data.DbDataReaderExtensions.GetFieldValueAsync<int>(
+                _fakeReader,
+                "Col1",
+                cancellationToken
+            );
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            sink = global::NetEvolve.Extensions.Data.DbDataReaderExtensions.GetFieldValueAsync<int>(
+                _fakeReader,
+                "Col1",
+                cancellationToken
+            );
+        }
+
+        var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 1000;
+
+        _ = await Assert.That(perCall).IsEqualTo(0L);
+        _ = await Assert.That(await sink!.ConfigureAwait(false)).IsEqualTo(12345);
+    }
+
+    private sealed class FakeReader : DbDataReader
+    {
+        private static readonly Task<int> _value = Task.FromResult(12345);
+
+        public override int GetOrdinal(string name) =>
+            string.Equals(name, "Col1", StringComparison.Ordinal)
+                ? 0
+                : throw new ArgumentOutOfRangeException(nameof(name));
+
+        public override Task<T> GetFieldValueAsync<T>(int ordinal, CancellationToken cancellationToken) =>
+            (Task<T>)(object)_value;
+
+        public override int Depth => throw new NotSupportedException();
+        public override int FieldCount => throw new NotSupportedException();
+        public override bool HasRows => throw new NotSupportedException();
+        public override bool IsClosed => throw new NotSupportedException();
+        public override int RecordsAffected => throw new NotSupportedException();
+        public override object this[int ordinal] => throw new NotSupportedException();
+        public override object this[string name] => throw new NotSupportedException();
+
+        public override bool GetBoolean(int ordinal) => throw new NotSupportedException();
+
+        public override byte GetByte(int ordinal) => throw new NotSupportedException();
+
+        public override long GetBytes(int ordinal, long dataOffset, byte[]? buffer, int bufferOffset, int length) =>
+            throw new NotSupportedException();
+
+        public override char GetChar(int ordinal) => throw new NotSupportedException();
+
+        public override long GetChars(int ordinal, long dataOffset, char[]? buffer, int bufferOffset, int length) =>
+            throw new NotSupportedException();
+
+        public override string GetDataTypeName(int ordinal) => throw new NotSupportedException();
+
+        public override DateTime GetDateTime(int ordinal) => throw new NotSupportedException();
+
+        public override decimal GetDecimal(int ordinal) => throw new NotSupportedException();
+
+        public override double GetDouble(int ordinal) => throw new NotSupportedException();
+
+        public override System.Collections.IEnumerator GetEnumerator() => throw new NotSupportedException();
+
+        public override Type GetFieldType(int ordinal) => throw new NotSupportedException();
+
+        public override float GetFloat(int ordinal) => throw new NotSupportedException();
+
+        public override Guid GetGuid(int ordinal) => throw new NotSupportedException();
+
+        public override short GetInt16(int ordinal) => throw new NotSupportedException();
+
+        public override int GetInt32(int ordinal) => throw new NotSupportedException();
+
+        public override long GetInt64(int ordinal) => throw new NotSupportedException();
+
+        public override string GetName(int ordinal) => throw new NotSupportedException();
+
+        public override string GetString(int ordinal) => throw new NotSupportedException();
+
+        public override object GetValue(int ordinal) => throw new NotSupportedException();
+
+        public override int GetValues(object[] values) => throw new NotSupportedException();
+
+        public override bool IsDBNull(int ordinal) => throw new NotSupportedException();
+
+        public override bool NextResult() => throw new NotSupportedException();
+
+        public override bool Read() => throw new NotSupportedException();
+    }
 }
