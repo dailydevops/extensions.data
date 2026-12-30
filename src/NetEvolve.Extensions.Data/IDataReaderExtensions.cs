@@ -18,8 +18,14 @@ public static class IDataReaderExtensions
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        return Enumerable
-            .Range(0, reader.FieldCount)
-            .Any(i => reader.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase));
+        for (var i = 0; i < reader.FieldCount; i++)
+        {
+            if (reader.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

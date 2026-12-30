@@ -105,4 +105,31 @@ public class IDataReaderExtensionsTests
         // Assert
         _ = await Assert.That(result).IsFalse();
     }
+
+    [Test]
+    public async Task HasColumn_Allocates_Nothing()
+    {
+        // DataTableReader instead of a mock: its GetName does not allocate.
+        using var table = new DataTable();
+        for (var i = 0; i < 10; i++)
+        {
+            _ = table.Columns.Add($"Col{i}");
+        }
+
+        using var reader = table.CreateDataReader();
+        for (var i = 0; i < 100; i++)
+        {
+            _ = reader.HasColumn("Col9");
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            _ = reader.HasColumn("Col9");
+        }
+
+        var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 1000;
+
+        _ = await Assert.That(perCall).IsEqualTo(0L);
+    }
 }
