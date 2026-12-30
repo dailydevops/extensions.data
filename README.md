@@ -49,7 +49,7 @@ dotnet add package NetEvolve.Extensions.Data
 ## 🛠️ Requirements
 
 - **.NET Standard 2.0** (compatible with .NET Framework 4.6.1+, .NET Core 2.0+, .NET 5+)
-- **Multi-target support**: .NET 8, .NET 9
+- **Multi-target support**: .NET 10, .NET 11
 
 ## 📖 Usage
 
